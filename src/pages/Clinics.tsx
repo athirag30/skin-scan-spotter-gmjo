@@ -6,6 +6,18 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { MapPin, Phone, Search, Navigation, Star } from 'lucide-react';
 import { Clinic } from '@/types';
+import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
+
+// Fix Leaflet icon issue
+// Need to reset the default icon paths
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon-2x.png',
+  iconUrl: 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon.png',
+  shadowUrl: 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-shadow.png',
+});
 
 // Mock data - in a real app this would be fetched from a backend
 const mockClinics: Clinic[] = [
@@ -60,9 +72,7 @@ export default function Clinics() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filteredClinics, setFilteredClinics] = useState<Clinic[]>(mockClinics);
   const [selectedClinic, setSelectedClinic] = useState<Clinic | null>(null);
-  const [location, setLocation] = useState<[number, number] | null>(null);
-  const mapRef = useRef<HTMLDivElement>(null);
-  const [isMapLoading, setIsMapLoading] = useState(true);
+  const mapRef = useRef<L.Map | null>(null);
   
   useEffect(() => {
     // Filter clinics based on search query
@@ -80,14 +90,11 @@ export default function Clinics() {
   }, [searchQuery]);
   
   useEffect(() => {
-    // For demonstration purposes we'll show a notice about map loading
-    // In a real app, you would initialize a map library like Leaflet here
-    const timer = setTimeout(() => {
-      setIsMapLoading(false);
-    }, 2000);
-    
-    return () => clearTimeout(timer);
-  }, []);
+    // When a clinic is selected, pan the map to its location
+    if (selectedClinic && mapRef.current) {
+      mapRef.current.setView(selectedClinic.position, 14);
+    }
+  }, [selectedClinic]);
   
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchQuery(e.target.value);
@@ -95,7 +102,6 @@ export default function Clinics() {
   
   const handleClinicSelect = (clinic: Clinic) => {
     setSelectedClinic(clinic);
-    // In a real app, you would pan the map to the clinic's location
   };
   
   const handleGetDirections = (clinic: Clinic) => {
@@ -245,32 +251,41 @@ export default function Clinics() {
         
         <div className="md:col-span-2">
           <Card className="h-[70vh] shadow-md border-0 overflow-hidden">
-            <div className="h-full w-full relative" ref={mapRef}>
-              {isMapLoading ? (
-                <div className="absolute inset-0 flex items-center justify-center bg-gray-100 dark:bg-gray-900">
-                  <div className="flex flex-col items-center">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-medical-blue"></div>
-                    <p className="mt-4 text-gray-700 dark:text-gray-300">Loading map...</p>
-                  </div>
-                </div>
-              ) : (
-                <div className="h-full flex items-center justify-center bg-medical-light-blue dark:bg-gray-800">
-                  <div className="text-center p-6">
-                    <MapPin className="h-12 w-12 text-medical-blue mx-auto mb-4" />
-                    <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-1">
-                      Map Integration
-                    </h3>
-                    <p className="text-gray-600 dark:text-gray-400 max-w-md">
-                      In a production environment, this would display an interactive map
-                      using Leaflet and OpenStreetMap, showing the locations of all
-                      nearby dermatology clinics.
-                    </p>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-4">
-                      Click on a clinic in the list to view more details
-                    </p>
-                  </div>
-                </div>
-              )}
+            <div className="h-full w-full relative">
+              <MapContainer 
+                center={[37.7749, -122.4194]} 
+                zoom={11} 
+                style={{ height: '100%', width: '100%' }}
+                whenCreated={(map) => {
+                  mapRef.current = map;
+                }}
+              >
+                <TileLayer
+                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                />
+                {filteredClinics.map((clinic) => (
+                  <Marker 
+                    key={clinic.id} 
+                    position={clinic.position}
+                    eventHandlers={{
+                      click: () => {
+                        handleClinicSelect(clinic);
+                      },
+                    }}
+                  >
+                    <Popup>
+                      <div className="text-sm">
+                        <div className="font-bold">{clinic.name}</div>
+                        <div>{clinic.address}</div>
+                        <div className="mt-1">
+                          {clinic.specialty.join(', ')}
+                        </div>
+                      </div>
+                    </Popup>
+                  </Marker>
+                ))}
+              </MapContainer>
             </div>
           </Card>
         </div>

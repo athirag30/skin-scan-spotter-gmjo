@@ -147,22 +147,34 @@ export async function sendChatMessage(message: string): Promise<ChatMessage> {
     // Simulate API response for demo
     await new Promise(resolve => setTimeout(resolve, 1000));
     
-    // Simple responses based on message content
+    // Enhanced responses based on message content
     let responseContent = '';
     const lowerCaseMessage = message.toLowerCase();
     
     if (lowerCaseMessage.includes('hello') || lowerCaseMessage.includes('hi')) {
       responseContent = "Hello! I'm your SkinScan Assistant. I can help with questions about skin conditions, the app features, or analyzing your results. How can I assist you today?";
     } else if (lowerCaseMessage.includes('melanoma')) {
-      responseContent = "Melanoma is the most serious type of skin cancer. It develops in the cells that produce melanin, the pigment that gives skin its color. Early detection is critical for successful treatment. The ABCDE rule can help identify potential melanomas: Asymmetry, Border irregularity, Color variations, Diameter larger than 6mm, and Evolving size, shape or color.";
-    } else if (lowerCaseMessage.includes('hospital') || lowerCaseMessage.includes('doctor') || lowerCaseMessage.includes('clinic')) {
-      responseContent = "For information about dermatology clinics and hospitals near you, please visit the Clinics section of our app where you can find an interactive map and contact information.";
+      responseContent = "Melanoma is the most serious type of skin cancer. It develops in the cells that produce melanin, the pigment that gives skin its color. Early detection is critical for successful treatment. The ABCDE rule can help identify potential melanomas: Asymmetry, Border irregularity, Color variations, Diameter larger than 6mm, and Evolving size, shape or color. If identified early, melanoma has a high cure rate with surgical removal. If you've received a high-confidence melanoma prediction, please consult with a dermatologist immediately.";
+    } else if (lowerCaseMessage.includes('actinic keratosis')) {
+      responseContent = "Actinic keratosis is a rough, scaly patch on the skin that develops from years of sun exposure. It's considered a precancerous condition because it can develop into skin cancer. These lesions typically appear on sun-exposed areas like the face, lips, ears, hands, and scalp. They may be pink, tan, or gray, and feel rough or horn-like to the touch. Early treatment is important to prevent progression to squamous cell carcinoma.";
+    } else if (lowerCaseMessage.includes('dermatofibroma')) {
+      responseContent = "Dermatofibroma is a common, benign skin growth that usually appears as a small, firm bump on the skin. These growths are typically round, brownish to reddish-purple, and often develop on the legs, though they can appear elsewhere. Dermatofibromas result from an overgrowth of fibrous tissue and are generally harmless. They often become more apparent when pinched (dimple sign). No treatment is necessary unless they cause discomfort or cosmetic concerns.";
     } else if (lowerCaseMessage.includes('basal cell')) {
-      responseContent = "Basal cell carcinoma is the most common form of skin cancer. It rarely spreads beyond the original tumor site, but should be treated promptly. It often appears as a waxy bump, a flat flesh-colored or brown scar-like lesion, or a bleeding or scabbing sore that heals and returns.";
+      responseContent = "Basal cell carcinoma is the most common form of skin cancer. It rarely spreads beyond the original tumor site, but should be treated promptly. It often appears as a waxy bump, a flat flesh-colored or brown scar-like lesion, or a bleeding or scabbing sore that heals and returns. These cancers typically develop on sun-exposed areas like the face and neck. Treatment options include surgical removal, radiation, and topical medications.";
+    } else if (lowerCaseMessage.includes('melanocytic nevus') || lowerCaseMessage.includes('mole')) {
+      responseContent = "Melanocytic nevus, commonly known as a mole, is a benign growth of melanocytes (cells that give skin its color). Most people have between 10-40 moles, which appear as small, dark brown spots. They can be flat or raised and generally have a distinct edge. While most moles are harmless, changes in a mole's color, height, size, or shape can be warning signs of melanoma. The ABCDE rule is helpful in monitoring moles for potentially cancerous changes.";
+    } else if (lowerCaseMessage.includes('benign keratosis')) {
+      responseContent = "Benign keratosis, or seborrheic keratosis, is a common, harmless skin growth that often appears during middle age. These growths look waxy, scaly, and slightly raised, with colors ranging from light tan to black. They can appear anywhere on the body except the palms and soles. While they may look concerning, they are not cancerous and don't typically become cancerous. Treatment isn't necessary unless they cause irritation or you want them removed for cosmetic reasons.";
+    } else if (lowerCaseMessage.includes('vascular lesion')) {
+      responseContent = "Vascular lesions are relatively common abnormalities of the skin and underlying tissues, characterized by an increased number of blood vessels. They include various types such as hemangiomas, port-wine stains, and telangiectasias. These lesions can appear as red or purple marks on the skin and vary in size. While many vascular lesions are benign, some may be associated with systemic diseases or may require treatment for cosmetic reasons.";
+    } else if (lowerCaseMessage.includes('hospital') || lowerCaseMessage.includes('doctor') || lowerCaseMessage.includes('clinic')) {
+      responseContent = "For information about dermatology clinics and hospitals near you, please visit the Clinics section of our app. There you'll find an interactive map showing nearby dermatology specialists and skin cancer treatment centers, along with their contact information and directions.";
     } else if (lowerCaseMessage.includes('analysis') || lowerCaseMessage.includes('result')) {
-      responseContent = "Our analysis provides an AI-based prediction for skin lesions. The system identifies potential skin conditions based on images and provides a confidence score. Remember that these results should be reviewed by a healthcare professional and are not a substitute for medical diagnosis.";
+      responseContent = "Our analysis provides an AI-based prediction for skin lesions. The system identifies potential skin conditions based on images and provides a confidence score. The severity rating (Low, Moderate, High) indicates the general level of medical concern for the predicted condition. Remember that these results should be reviewed by a healthcare professional and are not a substitute for medical diagnosis.";
+    } else if (lowerCaseMessage.includes('confidence') || lowerCaseMessage.includes('accuracy')) {
+      responseContent = "The confidence score represents how certain our AI model is about its prediction. Higher percentages (above 85%) indicate stronger confidence in the diagnosis. However, even high-confidence predictions should be confirmed by a dermatologist. The model was trained on thousands of medical images but still has limitations. Always consult a healthcare professional for definitive diagnosis.";
     } else {
-      responseContent = "Thank you for your question. I'm focused on providing information about skin conditions, our app's features, and helping with understanding your scan results. Could you provide more details about your skin-related query?";
+      responseContent = "Thank you for your question. I'm focused on providing information about skin conditions, our app's features, and helping with understanding your scan results. Could you provide more details about your skin-related query? I can answer questions about specific skin conditions, explain your results, or help you navigate the application.";
     }
     
     return {
