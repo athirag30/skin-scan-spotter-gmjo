@@ -73,6 +73,8 @@ export default function Clinics() {
   const [filteredClinics, setFilteredClinics] = useState<Clinic[]>(mockClinics);
   const [selectedClinic, setSelectedClinic] = useState<Clinic | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const [mapCenter, setMapCenter] = useState<[number, number]>([37.7749, -122.4194]);
+  const [mapZoom, setMapZoom] = useState<number>(11);
   
   useEffect(() => {
     // Filter clinics based on search query
@@ -128,6 +130,11 @@ export default function Clinics() {
         </span>
       </div>
     );
+  };
+
+  // Function to handle when map is created
+  const onMapCreated = (map: L.Map) => {
+    mapRef.current = map;
   };
 
   return (
@@ -253,15 +260,13 @@ export default function Clinics() {
           <Card className="h-[70vh] shadow-md border-0 overflow-hidden">
             <div className="h-full w-full relative">
               <MapContainer 
-                center={[37.7749, -122.4194]} 
-                zoom={11} 
                 style={{ height: '100%', width: '100%' }}
-                whenCreated={(map) => {
-                  mapRef.current = map;
-                }}
+                ref={mapRef.current}
+                whenReady={onMapCreated}
+                defaultCenter={mapCenter}
+                defaultZoom={mapZoom}
               >
                 <TileLayer
-                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                   url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 />
                 {filteredClinics.map((clinic) => (
