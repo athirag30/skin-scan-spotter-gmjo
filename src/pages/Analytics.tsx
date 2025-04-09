@@ -1,10 +1,11 @@
+
 import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 import { 
-  BarChart2,  // Changed from ChartIcon
-  PieChart,   // Changed from PieIcon
+  BarChart2,
+  PieChart,
   LineChart 
 } from 'lucide-react';
 import {
@@ -60,13 +61,16 @@ const mockAnalyticsData: AnalyticsData = {
 export default function Analytics() {
   const [activeTab, setActiveTab] = useState('conditionDistribution');
 
-  // Simulate fetching analytics data
-  const { data, isLoading, isError } = useQuery<AnalyticsData>('analyticsData', () => {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve(mockAnalyticsData);
-      }, 500);
-    });
+  // Fixed useQuery implementation using proper object format
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['analyticsData'],
+    queryFn: () => {
+      return new Promise<AnalyticsData>((resolve) => {
+        setTimeout(() => {
+          resolve(mockAnalyticsData);
+        }, 500);
+      });
+    }
   });
 
   if (isLoading) {
