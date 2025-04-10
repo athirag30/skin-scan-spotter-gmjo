@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useRef } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -73,8 +72,8 @@ export default function Clinics() {
   const [filteredClinics, setFilteredClinics] = useState<Clinic[]>(mockClinics);
   const [selectedClinic, setSelectedClinic] = useState<Clinic | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const [mapCenter, setMapCenter] = useState<[number, number]>([37.7749, -122.4194]);
-  const [mapZoom, setMapZoom] = useState<number>(11);
+  const mapCenter: [number, number] = [37.7749, -122.4194];
+  const mapZoom = 11;
   
   useEffect(() => {
     // Filter clinics based on search query
@@ -132,8 +131,8 @@ export default function Clinics() {
     );
   };
 
-  // Function to handle when map is created
-  const onMapCreated = (map: L.Map) => {
+  // Function to handle when map is ready
+  const handleMapReady = (map: L.Map) => {
     mapRef.current = map;
   };
 
@@ -261,10 +260,9 @@ export default function Clinics() {
             <div className="h-full w-full relative">
               <MapContainer 
                 style={{ height: '100%', width: '100%' }}
-                ref={mapRef.current}
-                whenReady={onMapCreated}
-                defaultCenter={mapCenter}
-                defaultZoom={mapZoom}
+                center={mapCenter}
+                zoom={mapZoom}
+                whenReady={(e) => handleMapReady(e.target)}
               >
                 <TileLayer
                   url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
