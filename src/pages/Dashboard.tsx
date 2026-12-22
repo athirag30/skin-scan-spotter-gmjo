@@ -1,14 +1,48 @@
 
 import { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle
+} from '@/components/ui/card';
+
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { AlertCircle, History, ListFilter, Trash2, Loader2 } from 'lucide-react';
-import { fetchPredictionHistory, clearAllPredictions } from '@/lib/api';
-import { getSeverity, getSeverityColor, formatDate } from '@/lib/helpers';
-import { SkinLesionPrediction, ConditionType } from '@/types';
+
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select';
+
+import {
+  Scan,
+  Activity,
+  Layers,
+  CalendarDays,
+  History,
+  Trash2,
+  Loader2,
+  ImageOff,
+  RefreshCw,
+  ListFilter
+} from 'lucide-react';
+
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip
+} from 'recharts';
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,242 +51,839 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog';
+
+import {
+  fetchPredictionHistory,
+  clearAllPredictions,
+  deletePrediction
+} from '@/lib/api';
+
+import { formatDate } from '@/lib/helpers';
+
+import type {
+  SkinLesionPrediction
+} from '@/types';
+
+import { toast } from 'sonner';
 
 export default function Dashboard() {
-  const [predictions, setPredictions] = useState<SkinLesionPrediction[]>([]);
-  const [filteredPredictions, setFilteredPredictions] = useState<SkinLesionPrediction[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [openDialog, setOpenDialog] = useState(false);
-  const [isClearing, setIsClearing] = useState(false);
-  
-  // Filter states
-  const [selectedCondition, setSelectedCondition] = useState<string>('all');
-  const [confidenceRange, setConfidenceRange] = useState<number[]>([0, 100]);
-  
-  const conditionOptions: Array<{ value: string, label: string }> = [
-    { value: 'all', label: 'All Conditions' },
-    { value: 'Melanoma', label: 'Melanoma' },
-    { value: 'Melanocytic Nevus', label: 'Melanocytic Nevus' },
-    { value: 'Basal Cell Carcinoma', label: 'Basal Cell Carcinoma' },
-    { value: 'Actinic Keratosis', label: 'Actinic Keratosis' },
-    { value: 'Benign Keratosis', label: 'Benign Keratosis' },
-    { value: 'Dermatofibroma', label: 'Dermatofibroma' },
-    { value: 'Vascular Lesion', label: 'Vascular Lesion' },
-  ];
-  
-  useEffect(() => {
-    loadPredictions();
-  }, []);
-  
-  useEffect(() => {
-    applyFilters();
-  }, [predictions, selectedCondition, confidenceRange]);
-  
+
+  const [predictions, setPredictions] =
+    useState<SkinLesionPrediction[]>([]);
+
+  const [isLoading, setIsLoading] =
+    useState(true);
+
+  const [isDeleting, setIsDeleting] =
+    useState(false);
+
+  const [error, setError] =
+    useState('');
+
+  const [deleteTarget, setDeleteTarget] =
+    useState<string | null>(null);
+
+  const [selectedCondition, setSelectedCondition] =
+    useState('all');
+
+  const [searchQuery, setSearchQuery] =
+    useState('');
+
+  const [confidenceRange, setConfidenceRange] =
+    useState<number[]>([0, 100]);
+
   const loadPredictions = async () => {
+
+    setIsLoading(true);
+
+    setError('');
+
     try {
-      setIsLoading(true);
-      const data = await fetchPredictionHistory();
-      setPredictions(data);
-    } catch (error) {
-      console.error('Failed to load predictions:', error);
+
+      const history =
+        await fetchPredictionHistory();
+
+      setPredictions(history);
+
+    } catch {
+
+      setError(
+        'Unable to load prediction history.'
+      );
+
     } finally {
+
       setIsLoading(false);
+
     }
-  };
-  
-  const applyFilters = () => {
-    let filtered = [...predictions];
-    
-    // Filter by condition
-    if (selectedCondition !== 'all') {
-      filtered = filtered.filter(pred => pred.condition === selectedCondition);
-    }
-    
-    // Filter by confidence range
-    const minConfidence = confidenceRange[0] / 100;
-    const maxConfidence = confidenceRange[1] / 100;
-    filtered = filtered.filter(
-      pred => pred.confidence >= minConfidence && pred.confidence <= maxConfidence
-    );
-    
-    setFilteredPredictions(filtered);
-  };
-  
-  const handleClearLogs = async () => {
-    try {
-      setIsClearing(true);
-      await clearAllPredictions();
-      setPredictions([]);
-      setOpenDialog(false);
-    } catch (error) {
-      console.error('Failed to clear logs:', error);
-    } finally {
-      setIsClearing(false);
-    }
+
   };
 
-  return (
-    <div className="py-8 px-4 md:px-8 max-w-6xl mx-auto">
-      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8">
-        <div>
-          <h1 className="text-3xl font-bold mb-2 text-gray-900 dark:text-white">Prediction History</h1>
-          <p className="text-gray-600 dark:text-gray-400">
-            View and manage your previous skin lesion analysis results
-          </p>
-        </div>
-        
-        <Button 
-          variant="destructive" 
-          size="sm"
-          className="mt-4 md:mt-0"
-          onClick={() => setOpenDialog(true)}
-          disabled={predictions.length === 0 || isLoading}
-        >
-          <Trash2 className="mr-2 h-4 w-4" />
-          Clear History
-        </Button>
-      </div>
-      
-      <Card className="mb-8">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-lg flex items-center">
-            <ListFilter className="mr-2 h-4 w-4" />
-            Filter Results
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-6 md:grid-cols-2">
-            <div>
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
-                Condition Type
-              </label>
-              <Select 
-                value={selectedCondition} 
-                onValueChange={setSelectedCondition}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select condition" />
-                </SelectTrigger>
-                <SelectContent>
-                  {conditionOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            
-            <div>
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
-                Confidence Score Range: {confidenceRange[0]}% - {confidenceRange[1]}%
-              </label>
-              <Slider 
-                defaultValue={[0, 100]} 
-                min={0} 
-                max={100} 
-                step={1} 
-                value={confidenceRange}
-                onValueChange={setConfidenceRange}
-                className="py-4"
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-      
-      {isLoading ? (
-        <div className="flex items-center justify-center py-16">
-          <Loader2 className="h-8 w-8 animate-spin text-medical-blue" />
-          <span className="ml-3 text-lg text-gray-700 dark:text-gray-300">Loading predictions...</span>
-        </div>
-      ) : filteredPredictions.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredPredictions.map(prediction => (
-            <Card key={prediction.id} className="overflow-hidden hover:shadow-lg transition-shadow">
-              <div className="aspect-video w-full overflow-hidden bg-gray-100 dark:bg-gray-800">
-                <img 
-                  src={prediction.image_url} 
-                  alt={`Skin lesion - ${prediction.condition}`}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <CardContent className="p-4">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h3 className="font-semibold text-gray-900 dark:text-white">
-                      {prediction.condition}
-                    </h3>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      {formatDate(prediction.timestamp)}
-                    </p>
-                  </div>
-                  <Badge className={getSeverityColor(getSeverity(prediction.condition))}>
-                    {getSeverity(prediction.condition)}
-                  </Badge>
-                </div>
-                <div className="mt-3">
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">Confidence:</p>
-                  <div className="flex items-center">
-                    <div className="flex-1 bg-gray-200 rounded-full h-2 dark:bg-gray-700">
-                      <div 
-                        className="bg-medical-blue h-2 rounded-full" 
-                        style={{ width: `${Math.round(prediction.confidence * 100)}%` }}
-                      ></div>
-                    </div>
-                    <span className="ml-2 text-sm font-medium">
-                      {Math.round(prediction.confidence * 100)}%
-                    </span>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : (
-        <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-8 text-center">
-          <div className="flex flex-col items-center">
-            <AlertCircle className="h-12 w-12 text-gray-400 mb-3" />
-            <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-1">
-              No predictions found
-            </h3>
-            {predictions.length > 0 ? (
-              <p className="text-gray-500 dark:text-gray-400 max-w-md mx-auto">
-                Try adjusting your filters or upload more skin images for analysis
-              </p>
-            ) : (
-              <p className="text-gray-500 dark:text-gray-400 max-w-md mx-auto">
-                You haven't uploaded any images for analysis yet. 
-                Visit the upload page to analyze your first skin lesion image.
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-      
-      <AlertDialog open={openDialog} onOpenChange={setOpenDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Clear All Prediction History?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This action cannot be undone. All your previous skin lesion analysis results will be permanently removed.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={handleClearLogs}
-              className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
-              disabled={isClearing}
-            >
-              {isClearing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isClearing ? 'Clearing...' : 'Clear All'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+  useEffect(() => {
+
+    void loadPredictions();
+
+  }, []);
+
+  // ========================================
+  // STATISTICS
+  // ========================================
+
+  const totalScans = predictions.length;
+
+  const averageConfidence = totalScans
+    ? (
+        predictions.reduce(
+          (sum, prediction) =>
+            sum + prediction.confidence,
+          0
+        ) / totalScans * 100
+      ).toFixed(1) + '%'
+    : '—';
+
+  const uniqueConditions = Array.from(
+
+    new Set(
+      predictions.map(
+        prediction => prediction.condition
+      )
+    )
+
   );
+
+  const today = new Date().toDateString();
+
+  const scansToday = predictions.filter(
+    prediction =>
+      new Date(
+        prediction.timestamp
+      ).toDateString() === today
+  ).length;
+
+  const stats = [
+
+    {
+      label: 'Total Scans',
+      value: totalScans,
+      icon: Scan
+    },
+
+    {
+      label: 'Average Confidence',
+      value: averageConfidence,
+      icon: Activity
+    },
+
+    {
+      label: 'Predicted Categories',
+      value: uniqueConditions.length,
+      icon: Layers
+    },
+
+    {
+      label: 'Scans Today',
+      value: scansToday,
+      icon: CalendarDays
+    }
+
+  ];
+
+  // ========================================
+  // ACTIVITY CHART
+  // ========================================
+
+  const activityData = Array.from(
+    { length: 7 },
+
+    (_, index) => {
+
+      const date = new Date();
+
+      date.setDate(
+        date.getDate() - (6 - index)
+      );
+
+      return {
+
+        day: date.toLocaleDateString(
+          'en-IN',
+          {
+            day: 'numeric',
+            month: 'short'
+          }
+        ),
+
+        scans: predictions.filter(
+          prediction =>
+            new Date(
+              prediction.timestamp
+            ).toDateString() ===
+            date.toDateString()
+        ).length
+
+      };
+
+    }
+  );
+
+  // ========================================
+  // FILTERS
+  // ========================================
+
+  const filteredPredictions =
+    predictions.filter(prediction => {
+
+      const conditionMatches =
+        selectedCondition === 'all' ||
+        prediction.condition === selectedCondition;
+
+      const searchMatches =
+        prediction.condition
+          .toLowerCase()
+          .includes(
+            searchQuery.trim().toLowerCase()
+          );
+
+      const confidence =
+        prediction.confidence * 100;
+
+      const confidenceMatches =
+        confidence >= confidenceRange[0] &&
+        confidence <= confidenceRange[1];
+
+      return (
+        conditionMatches &&
+        searchMatches &&
+        confidenceMatches
+      );
+
+    });
+
+  // ========================================
+  // DELETE HISTORY
+  // ========================================
+
+  const handleDelete = async () => {
+
+    if (!deleteTarget) {
+      return;
+    }
+
+    setIsDeleting(true);
+
+    try {
+
+      if (deleteTarget === 'all') {
+
+        await clearAllPredictions();
+
+        setPredictions([]);
+
+      } else {
+
+        await deletePrediction(deleteTarget);
+
+        setPredictions(previous =>
+          previous.filter(
+            prediction =>
+              prediction.id !== deleteTarget
+          )
+        );
+
+      }
+
+      setDeleteTarget(null);
+
+    } catch {
+
+      toast.error(
+        'Unable to delete prediction history.'
+      );
+
+    } finally {
+
+      setIsDeleting(false);
+
+    }
+
+  };
+
+  // ========================================
+  // PAGE UI
+  // ========================================
+
+  return (
+
+    <div className="py-8 px-4 md:px-8 max-w-7xl mx-auto">
+
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+
+        <div>
+
+          <h1 className="text-3xl font-bold mb-2">
+
+            SkinScan Dashboard
+
+          </h1>
+
+          <p className="text-muted-foreground">
+
+            Monitor and manage your saved skin lesion analyses.
+
+          </p>
+
+        </div>
+
+        <div className="flex gap-2">
+
+          <Button
+            variant="outline"
+            onClick={loadPredictions}
+            disabled={isLoading || isDeleting}
+          >
+
+            <RefreshCw className="h-4 w-4 mr-2" />
+
+            Refresh
+
+          </Button>
+
+          <Button
+            variant="destructive"
+            onClick={() => setDeleteTarget('all')}
+            disabled={
+              !totalScans ||
+              isLoading ||
+              isDeleting
+            }
+          >
+
+            <Trash2 className="h-4 w-4 mr-2" />
+
+            Clear History
+
+          </Button>
+
+        </div>
+
+      </div>
+
+      {isLoading ? (
+
+        <div className="flex justify-center items-center py-20 gap-3">
+
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+
+          Loading dashboard...
+
+        </div>
+
+      ) : error ? (
+
+        <Card>
+
+          <CardContent className="p-8 text-center">
+
+            <p role="alert" className="text-destructive mb-4">
+
+              {error}
+
+            </p>
+
+            <Button onClick={loadPredictions}>
+
+              Try Again
+
+            </Button>
+
+          </CardContent>
+
+        </Card>
+
+      ) : (
+
+        <>
+
+          {/* SUMMARY CARDS */}
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+
+            {stats.map(stat => (
+
+              <Card key={stat.label}>
+
+                <CardContent className="p-5">
+
+                  <div className="flex items-center justify-between gap-2 mb-4">
+
+                    <p className="text-sm text-muted-foreground">
+
+                      {stat.label}
+
+                    </p>
+
+                    <stat.icon className="h-5 w-5 text-primary shrink-0" />
+
+                  </div>
+
+                  <p className="text-3xl font-bold">
+
+                    {stat.value}
+
+                  </p>
+
+                </CardContent>
+
+              </Card>
+
+            ))}
+
+          </div>
+
+          {/* ACTIVITY CHART */}
+
+          <Card className="mb-8">
+
+            <CardHeader>
+
+              <CardTitle>
+
+                Scan Activity
+
+              </CardTitle>
+
+              <p className="text-sm text-muted-foreground">
+
+                Saved analyses over the last seven days
+
+              </p>
+
+            </CardHeader>
+
+            <CardContent>
+
+              <ResponsiveContainer
+                width="100%"
+                height={260}
+              >
+
+                <BarChart data={activityData}>
+
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    opacity={0.3}
+                  />
+
+                  <XAxis dataKey="day" />
+
+                  <YAxis
+                    allowDecimals={false}
+                    domain={[0, 'auto']}
+                  />
+
+                  <Tooltip />
+
+                  <Bar
+                    dataKey="scans"
+                    name="Saved Scans"
+                    fill="#0891b2"
+                    radius={[5, 5, 0, 0]}
+                  />
+
+                </BarChart>
+
+              </ResponsiveContainer>
+
+            </CardContent>
+
+          </Card>
+
+          {/* FILTERS */}
+
+          <Card className="mb-6">
+
+            <CardHeader>
+
+              <CardTitle className="text-lg flex items-center gap-2">
+
+                <ListFilter className="h-5 w-5" />
+
+                Filter Predictions
+
+              </CardTitle>
+
+            </CardHeader>
+
+            <CardContent>
+
+              <div className="grid md:grid-cols-3 gap-5">
+
+                <div>
+
+                  <label className="text-sm font-medium block mb-2">
+
+                    Search
+
+                  </label>
+
+                  <Input
+                    placeholder="Search condition..."
+                    value={searchQuery}
+                    onChange={event =>
+                      setSearchQuery(
+                        event.target.value
+                      )
+                    }
+                  />
+
+                </div>
+
+                <div>
+
+                  <label className="text-sm font-medium block mb-2">
+
+                    Condition
+
+                  </label>
+
+                  <Select
+                    value={selectedCondition}
+                    onValueChange={setSelectedCondition}
+                  >
+
+                    <SelectTrigger>
+
+                      <SelectValue />
+
+                    </SelectTrigger>
+
+                    <SelectContent>
+
+                      <SelectItem value="all">
+
+                        All Conditions
+
+                      </SelectItem>
+
+                      {uniqueConditions.map(condition => (
+
+                        <SelectItem
+                          key={condition}
+                          value={condition}
+                        >
+
+                          {condition}
+
+                        </SelectItem>
+
+                      ))}
+
+                    </SelectContent>
+
+                  </Select>
+
+                </div>
+
+                <div>
+
+                  <label className="text-sm font-medium block mb-3">
+
+                    Confidence: {confidenceRange[0]}% – {confidenceRange[1]}%
+
+                  </label>
+
+                  <Slider
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={confidenceRange}
+                    onValueChange={setConfidenceRange}
+                    className="py-3"
+                  />
+
+                </div>
+
+              </div>
+
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mt-4"
+                onClick={() => {
+
+                  setSearchQuery('');
+
+                  setSelectedCondition('all');
+
+                  setConfidenceRange([0, 100]);
+
+                }}
+              >
+
+                Reset Filters
+
+              </Button>
+
+            </CardContent>
+
+          </Card>
+
+          {/* PREDICTION HISTORY */}
+
+          <div className="flex items-center justify-between mb-4">
+
+            <h2 className="text-xl font-semibold">
+
+              Prediction History
+
+            </h2>
+
+            <p className="text-sm text-muted-foreground">
+
+              {filteredPredictions.length} results
+
+            </p>
+
+          </div>
+
+          {filteredPredictions.length > 0 ? (
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+
+              {filteredPredictions.map(prediction => (
+
+                <Card
+                  key={prediction.id}
+                  className="overflow-hidden"
+                >
+
+                  <div className="aspect-video bg-muted flex items-center justify-center">
+
+                    {prediction.image_url ? (
+
+                      <img
+                        src={prediction.image_url}
+                        alt="Saved skin lesion preview"
+                        className="w-full h-full object-contain"
+                      />
+
+                    ) : (
+
+                      <div className="text-center text-muted-foreground">
+
+                        <ImageOff className="h-10 w-10 mx-auto mb-2" />
+
+                        <p className="text-xs">
+
+                          No image saved
+
+                        </p>
+
+                      </div>
+
+                    )}
+
+                  </div>
+
+                  <CardContent className="p-4">
+
+                    <div className="flex justify-between items-start gap-3">
+
+                      <div>
+
+                        <p className="text-xs text-muted-foreground">
+
+                          Model Prediction
+
+                        </p>
+
+                        <h3 className="font-semibold mt-1">
+
+                          {prediction.condition}
+
+                        </h3>
+
+                        <p className="text-xs text-muted-foreground mt-1">
+
+                          {formatDate(prediction.timestamp)}
+
+                        </p>
+
+                      </div>
+
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        disabled={isDeleting}
+                        aria-label="Delete prediction"
+                        onClick={() =>
+                          setDeleteTarget(prediction.id)
+                        }
+                      >
+
+                        <Trash2 className="h-4 w-4 text-destructive" />
+
+                      </Button>
+
+                    </div>
+
+                    <div className="mt-5">
+
+                      <div className="flex justify-between text-sm mb-2">
+
+                        <span className="text-muted-foreground">
+
+                          Confidence
+
+                        </span>
+
+                        <span className="font-semibold">
+
+                          {Math.round(
+                            prediction.confidence * 100
+                          )}%
+
+                        </span>
+
+                      </div>
+
+                      <div className="h-2 bg-muted rounded-full overflow-hidden">
+
+                        <div
+                          className="h-full bg-primary rounded-full"
+                          style={{
+                            width:
+                              `${prediction.confidence * 100}%`
+                          }}
+                        />
+
+                      </div>
+
+                    </div>
+
+                  </CardContent>
+
+                </Card>
+
+              ))}
+
+            </div>
+
+          ) : (
+
+            <Card>
+
+              <CardContent className="py-14 text-center">
+
+                <History className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+
+                <h3 className="text-lg font-semibold">
+
+                  {totalScans
+                    ? 'No matching predictions'
+                    : 'No saved predictions yet'}
+
+                </h3>
+
+                <p className="text-sm text-muted-foreground mt-2">
+
+                  {totalScans
+                    ? 'Try adjusting your filters.'
+                    : 'Upload an image and enable prediction history to get started.'}
+
+                </p>
+
+              </CardContent>
+
+            </Card>
+
+          )}
+
+          <div className="mt-8 p-4 bg-muted rounded-lg text-sm text-muted-foreground">
+
+            Prediction history is stored locally in this
+            browser. It is not synchronized across devices.
+            Model predictions and confidence scores are not
+            medical diagnoses or clinical risk assessments.
+
+          </div>
+
+        </>
+
+      )}
+
+      {/* DELETE CONFIRMATION */}
+
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={open => {
+
+          if (!open && !isDeleting) {
+            setDeleteTarget(null);
+          }
+
+        }}
+      >
+
+        <AlertDialogContent>
+
+          <AlertDialogHeader>
+
+            <AlertDialogTitle>
+
+              {deleteTarget === 'all'
+                ? 'Clear All Prediction History?'
+                : 'Delete This Prediction?'}
+
+            </AlertDialogTitle>
+
+            <AlertDialogDescription>
+
+              This will permanently remove the selected
+              locally saved records and their saved image
+              previews from this browser. It cannot be undone.
+
+            </AlertDialogDescription>
+
+          </AlertDialogHeader>
+
+          <AlertDialogFooter>
+
+            <AlertDialogCancel disabled={isDeleting}>
+
+              Cancel
+
+            </AlertDialogCancel>
+
+            <AlertDialogAction
+              disabled={isDeleting}
+              className="bg-red-600 hover:bg-red-700"
+              onClick={event => {
+
+                event.preventDefault();
+
+                void handleDelete();
+
+              }}
+            >
+
+              {isDeleting
+                ? 'Deleting...'
+                : 'Confirm Delete'}
+
+            </AlertDialogAction>
+
+          </AlertDialogFooter>
+
+        </AlertDialogContent>
+
+      </AlertDialog>
+
+    </div>
+
+  );
+
 }

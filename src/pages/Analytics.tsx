@@ -1,13 +1,32 @@
 
-import { useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Separator } from "@/components/ui/separator";
-import { 
+import { useState, useEffect } from 'react';
+
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle
+} from '@/components/ui/card';
+
+import { Button } from '@/components/ui/button';
+
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger
+} from '@/components/ui/tabs';
+
+import {
   BarChart2,
   PieChart,
-  LineChart 
+  LineChart,
+  Loader2,
+  RefreshCw,
+  ChartNoAxesCombined
 } from 'lucide-react';
+
 import {
   ResponsiveContainer,
   PieChart as RechartsPieChart,
@@ -23,181 +42,509 @@ import {
   LineChart as RechartsLineChart,
   Line
 } from 'recharts';
-import { useQuery } from '@tanstack/react-query';
-import { AnalyticsData } from '@/types';
 
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#9c27b0'];
+import {
+  fetchAnalyticsData
+} from '@/lib/api';
 
-const mockAnalyticsData: AnalyticsData = {
-  conditionDistribution: [
-    { condition: 'Melanoma', count: 30 },
-    { condition: 'Melanocytic Nevus', count: 45 },
-    { condition: 'Basal Cell Carcinoma', count: 20 },
-    { condition: 'Actinic Keratosis', count: 15 },
-    { condition: 'Benign Keratosis', count: 35 },
-    { condition: 'Dermatofibroma', count: 25 },
-    { condition: 'Vascular Lesion', count: 10 },
-  ],
-  confidenceScores: [
-    { condition: 'Melanoma', score: 0.85 },
-    { condition: 'Melanocytic Nevus', score: 0.78 },
-    { condition: 'Basal Cell Carcinoma', score: 0.92 },
-    { condition: 'Actinic Keratosis', score: 0.88 },
-    { condition: 'Benign Keratosis', score: 0.75 },
-    { condition: 'Dermatofibroma', score: 0.80 },
-    { condition: 'Vascular Lesion', score: 0.90 },
-  ],
-  predictionTrends: [
-    { date: '2024-01-01', count: 15 },
-    { date: '2024-01-08', count: 22 },
-    { date: '2024-01-15', count: 18 },
-    { date: '2024-01-22', count: 25 },
-    { date: '2024-01-29', count: 30 },
-    { date: '2024-02-05', count: 28 },
-    { date: '2024-02-12', count: 35 },
-  ],
-};
+import type {
+  AnalyticsData
+} from '@/types';
+
+const COLORS = [
+
+  '#0891b2',
+  '#14b8a6',
+  '#6366f1',
+  '#f59e0b',
+  '#8b5cf6',
+  '#ec4899',
+  '#64748b'
+
+];
 
 export default function Analytics() {
-  const [activeTab, setActiveTab] = useState('conditionDistribution');
 
-  // Fixed useQuery implementation using proper object format
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ['analyticsData'],
-    queryFn: () => {
-      return new Promise<AnalyticsData>((resolve) => {
-        setTimeout(() => {
-          resolve(mockAnalyticsData);
-        }, 500);
-      });
+  const [data, setData] =
+    useState<AnalyticsData | null>(null);
+
+  const [isLoading, setIsLoading] =
+    useState(true);
+
+  const [error, setError] =
+    useState('');
+
+  const loadAnalytics = async () => {
+
+    setIsLoading(true);
+
+    setError('');
+
+    try {
+
+      const analytics =
+        await fetchAnalyticsData();
+
+      setData(analytics);
+
+    } catch {
+
+      setError(
+        'Unable to load analytics data.'
+      );
+
+    } finally {
+
+      setIsLoading(false);
+
     }
-  });
 
-  if (isLoading) {
-    return <div>Loading analytics data...</div>;
-  }
-
-  if (isError) {
-    return <div>Error loading analytics data.</div>;
-  }
-
-  const renderConditionDistributionChart = () => {
-    if (!data || !data.conditionDistribution) {
-      return <div>No condition distribution data available.</div>;
-    }
-
-    return (
-      <ResponsiveContainer width="100%" height={400}>
-        <RechartsPieChart>
-          <Pie
-            data={data.conditionDistribution}
-            dataKey="count"
-            nameKey="condition"
-            cx="50%"
-            cy="50%"
-            outerRadius={160}
-            fill="#8884d8"
-            label
-          >
-            {data.conditionDistribution.map((entry, index) => (
-              <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-            ))}
-          </Pie>
-          <Legend />
-          <Tooltip />
-        </RechartsPieChart>
-      </ResponsiveContainer>
-    );
   };
 
-  const renderConfidenceScoresChart = () => {
-    if (!data || !data.confidenceScores) {
-      return <div>No confidence scores data available.</div>;
-    }
+  useEffect(() => {
 
-    return (
-      <ResponsiveContainer width="100%" height={400}>
-        <BarChart data={data.confidenceScores}>
-          <CartesianGrid strokeDasharray="3 3" />
-          <XAxis dataKey="condition" />
-          <YAxis domain={[0, 1]} />
-          <Tooltip />
-          <Legend />
-          <Bar dataKey="score" fill="#82ca9d" />
-        </BarChart>
-      </ResponsiveContainer>
-    );
-  };
+    void loadAnalytics();
 
-  const renderPredictionTrendsChart = () => {
-    if (!data || !data.predictionTrends) {
-      return <div>No prediction trends data available.</div>;
-    }
+  }, []);
 
-    return (
-      <ResponsiveContainer width="100%" height={400}>
-        <RechartsLineChart data={data.predictionTrends}>
-          <CartesianGrid strokeDasharray="3 3" />
-          <XAxis dataKey="date" />
-          <YAxis />
-          <Tooltip />
-          <Legend />
-          <Line type="monotone" dataKey="count" stroke="#8884d8" activeDot={{ r: 8 }} />
-        </RechartsLineChart>
-      </ResponsiveContainer>
-    );
-  };
+  const totalScans =
+    data?.conditionDistribution.reduce(
+      (sum, condition) =>
+        sum + condition.count,
+      0
+    ) || 0;
+
+  const confidenceData =
+    data?.confidenceScores.map(item => ({
+
+      condition: item.condition,
+
+      score: Number(
+        (item.score * 100).toFixed(1)
+      )
+
+    })) || [];
 
   return (
-    <div className="medical-container py-12">
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-2xl">Analytics Dashboard</CardTitle>
-          <CardDescription>
-            Explore trends and insights from your skin lesion analysis data.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="mb-4">
-              <TabsTrigger value="conditionDistribution">
-                <PieChart className="mr-2 h-4 w-4" />
-                Condition Distribution
-              </TabsTrigger>
-              <TabsTrigger value="confidenceScores">
-                <BarChart2 className="mr-2 h-4 w-4" />
-                Confidence Scores
-              </TabsTrigger>
-              <TabsTrigger value="predictionTrends">
-                <LineChart className="mr-2 h-4 w-4" />
-                Prediction Trends
-              </TabsTrigger>
-            </TabsList>
-            <Separator className="my-4" />
-            <TabsContent value="conditionDistribution" className="outline-none">
-              <h3 className="text-lg font-semibold mb-2">Condition Distribution</h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                Distribution of diagnosed conditions in your analyzed images.
-              </p>
-              {renderConditionDistributionChart()}
-            </TabsContent>
-            <TabsContent value="confidenceScores" className="outline-none">
-              <h3 className="text-lg font-semibold mb-2">Confidence Scores</h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                Average confidence scores for each diagnosed condition.
-              </p>
-              {renderConfidenceScoresChart()}
-            </TabsContent>
-            <TabsContent value="predictionTrends" className="outline-none">
-              <h3 className="text-lg font-semibold mb-2">Prediction Trends</h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                Trends in predictions over the past few weeks.
-              </p>
-              {renderPredictionTrendsChart()}
-            </TabsContent>
-          </Tabs>
-        </CardContent>
-      </Card>
+
+    <div className="py-8 px-4 md:px-8 max-w-7xl mx-auto">
+
+      <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
+
+        <div>
+
+          <h1 className="text-3xl font-bold mb-2">
+
+            Analytics Dashboard
+
+          </h1>
+
+          <p className="text-muted-foreground">
+
+            Explore insights from your saved skin lesion analyses.
+
+          </p>
+
+        </div>
+
+        <Button
+          variant="outline"
+          onClick={loadAnalytics}
+          disabled={isLoading}
+        >
+
+          <RefreshCw className="h-4 w-4 mr-2" />
+
+          Refresh
+
+        </Button>
+
+      </div>
+
+      {isLoading ? (
+
+        <div className="flex justify-center items-center py-20 gap-3">
+
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+
+          Loading analytics...
+
+        </div>
+
+      ) : error ? (
+
+        <Card>
+
+          <CardContent className="p-10 text-center">
+
+            <p role="alert" className="text-destructive mb-4">
+
+              {error}
+
+            </p>
+
+            <Button onClick={loadAnalytics}>
+
+              Try Again
+
+            </Button>
+
+          </CardContent>
+
+        </Card>
+
+      ) : !data || totalScans === 0 ? (
+
+        <Card>
+
+          <CardContent className="py-20 text-center">
+
+            <ChartNoAxesCombined className="h-14 w-14 text-muted-foreground mx-auto mb-4" />
+
+            <h2 className="text-xl font-semibold mb-2">
+
+              No Analytics Data Yet
+
+            </h2>
+
+            <p className="text-muted-foreground max-w-md mx-auto">
+
+              Upload a skin image and enable prediction
+              history. Your saved results will automatically
+              appear in these analytics.
+
+            </p>
+
+          </CardContent>
+
+        </Card>
+
+      ) : (
+
+        <>
+
+          {/* SUMMARY */}
+
+          <div className="grid grid-cols-2 gap-4 mb-6">
+
+            <Card>
+
+              <CardContent className="p-5">
+
+                <p className="text-sm text-muted-foreground">
+
+                  Total Saved Analyses
+
+                </p>
+
+                <p className="text-3xl font-bold mt-2">
+
+                  {totalScans}
+
+                </p>
+
+              </CardContent>
+
+            </Card>
+
+            <Card>
+
+              <CardContent className="p-5">
+
+                <p className="text-sm text-muted-foreground">
+
+                  Predicted Categories
+
+                </p>
+
+                <p className="text-3xl font-bold mt-2">
+
+                  {data.conditionDistribution.length}
+
+                </p>
+
+              </CardContent>
+
+            </Card>
+
+          </div>
+
+          {/* CHARTS */}
+
+          <Card>
+
+            <CardHeader>
+
+              <CardTitle>
+
+                Analysis Insights
+
+              </CardTitle>
+
+              <CardDescription>
+
+                Statistics calculated from actual saved predictions.
+
+              </CardDescription>
+
+            </CardHeader>
+
+            <CardContent>
+
+              <Tabs defaultValue="distribution">
+
+                <TabsList className="grid grid-cols-3 w-full h-auto mb-6">
+
+                  <TabsTrigger
+                    value="distribution"
+                    className="whitespace-normal py-3"
+                  >
+
+                    <PieChart className="mr-2 h-4 w-4 shrink-0" />
+
+                    Distribution
+
+                  </TabsTrigger>
+
+                  <TabsTrigger
+                    value="confidence"
+                    className="whitespace-normal py-3"
+                  >
+
+                    <BarChart2 className="mr-2 h-4 w-4 shrink-0" />
+
+                    Confidence
+
+                  </TabsTrigger>
+
+                  <TabsTrigger
+                    value="trends"
+                    className="whitespace-normal py-3"
+                  >
+
+                    <LineChart className="mr-2 h-4 w-4 shrink-0" />
+
+                    Trends
+
+                  </TabsTrigger>
+
+                </TabsList>
+
+                {/* DISTRIBUTION */}
+
+                <TabsContent value="distribution">
+
+                  <h3 className="font-semibold text-lg mb-2">
+
+                    Condition Distribution
+
+                  </h3>
+
+                  <p className="text-sm text-muted-foreground mb-6">
+
+                    Number of saved predictions in each lesion category.
+
+                  </p>
+
+                  <ResponsiveContainer
+                    width="100%"
+                    height={380}
+                  >
+
+                    <RechartsPieChart>
+
+                      <Pie
+                        data={data.conditionDistribution}
+                        dataKey="count"
+                        nameKey="condition"
+                        cx="50%"
+                        cy="45%"
+                        innerRadius="35%"
+                        outerRadius="65%"
+                        paddingAngle={2}
+                      >
+
+                        {data.conditionDistribution.map(
+                          (item, index) => (
+
+                            <Cell
+                              key={item.condition}
+                              fill={
+                                COLORS[index % COLORS.length]
+                              }
+                            />
+
+                          )
+                        )}
+
+                      </Pie>
+
+                      <Tooltip />
+
+                      <Legend />
+
+                    </RechartsPieChart>
+
+                  </ResponsiveContainer>
+
+                </TabsContent>
+
+                {/* CONFIDENCE */}
+
+                <TabsContent value="confidence">
+
+                  <h3 className="font-semibold text-lg mb-2">
+
+                    Average Model Confidence
+
+                  </h3>
+
+                  <p className="text-sm text-muted-foreground mb-6">
+
+                    Mean model confidence for each predicted category.
+                    These scores do not measure diagnostic accuracy.
+
+                  </p>
+
+                  <ResponsiveContainer
+                    width="100%"
+                    height={Math.max(
+                      280,
+                      confidenceData.length * 60
+                    )}
+                  >
+
+                    <BarChart
+                      data={confidenceData}
+                      layout="vertical"
+                      margin={{
+                        left: 10,
+                        right: 20
+                      }}
+                    >
+
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        opacity={0.3}
+                      />
+
+                      <XAxis
+                        type="number"
+                        domain={[0, 100]}
+                        tickFormatter={value =>
+                          `${value}%`
+                        }
+                      />
+
+                      <YAxis
+                        type="category"
+                        dataKey="condition"
+                        width={130}
+                        tick={{ fontSize: 11 }}
+                      />
+
+                      <Tooltip
+                        formatter={value =>
+                          `${value}%`
+                        }
+                      />
+
+                      <Bar
+                        dataKey="score"
+                        name="Average Confidence"
+                        fill="#0891b2"
+                        radius={[0, 5, 5, 0]}
+                      />
+
+                    </BarChart>
+
+                  </ResponsiveContainer>
+
+                </TabsContent>
+
+                {/* TRENDS */}
+
+                <TabsContent value="trends">
+
+                  <h3 className="font-semibold text-lg mb-2">
+
+                    Prediction Trends
+
+                  </h3>
+
+                  <p className="text-sm text-muted-foreground mb-6">
+
+                    Number of saved analyses over the last seven days.
+
+                  </p>
+
+                  <ResponsiveContainer
+                    width="100%"
+                    height={340}
+                  >
+
+                    <RechartsLineChart
+                      data={data.predictionTrends}
+                    >
+
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        opacity={0.3}
+                      />
+
+                      <XAxis
+                        dataKey="date"
+                        tickFormatter={value =>
+                          String(value).slice(5)
+                        }
+                      />
+
+                      <YAxis
+                        allowDecimals={false}
+                        domain={[0, 'auto']}
+                      />
+
+                      <Tooltip />
+
+                      <Legend />
+
+                      <Line
+                        type="linear"
+                        dataKey="count"
+                        name="Saved Scans"
+                        stroke="#0891b2"
+                        strokeWidth={3}
+                        dot={{ r: 4 }}
+                        activeDot={{ r: 6 }}
+                      />
+
+                    </RechartsLineChart>
+
+                  </ResponsiveContainer>
+
+                </TabsContent>
+
+              </Tabs>
+
+            </CardContent>
+
+          </Card>
+
+          <div className="mt-6 p-4 rounded-lg bg-muted text-sm text-muted-foreground">
+
+            These analytics summarize your locally saved
+            AI predictions. They do not represent confirmed
+            medical diagnoses, disease prevalence or the
+            clinical accuracy of the model.
+
+          </div>
+
+        </>
+
+      )}
+
     </div>
+
   );
+
 }
